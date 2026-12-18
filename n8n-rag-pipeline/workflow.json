@@ -1,0 +1,187 @@
+{
+  "name": "Compendrix RAG Pipeline",
+  "nodes": [
+    {
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "name": "Nightly Refresh",
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "daysInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "n8n-nodes-base.httpRequest",
+      "name": "Firecrawl Crawl",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.firecrawl.dev/v1/crawl",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{$env.FIRECRAWL_API_KEY}}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "jsonBody": "={\"url\": \"https://docs.example.com\", \"limit\": 1000, \"scrapeOptions\": {\"formats\": [\"markdown\"]}}"
+      }
+    },
+    {
+      "type": "n8n-nodes-base.wait",
+      "name": "Wait 30s",
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      }
+    },
+    {
+      "type": "n8n-nodes-base.httpRequest",
+      "name": "Poll Crawl Status",
+      "parameters": {
+        "method": "GET",
+        "url": "=https://api.firecrawl.dev/v1/crawl/{{$json.id}}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer {{$env.FIRECRAWL_API_KEY}}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "n8n-nodes-base.if",
+      "name": "Crawl Completed?",
+      "parameters": {
+        "conditions": {
+          "string": [
+            {
+              "value1": "={{$json.status}}",
+              "operation": "equal",
+              "value2": "completed"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "n8n-nodes-base.code",
+      "name": "Chunk by Headers",
+      "parameters": {
+        "jsCode": "// split Markdown on H2/H3, cap ~800 tokens, keep header path metadata\nreturn items.flatMap(i => chunkMarkdown(i.json.markdown, i.json.metadata.sourceURL));"
+      }
+    },
+    {
+      "type": "n8n-nodes-base.httpRequest",
+      "name": "Embed Chunks",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/embeddings"
+      }
+    },
+    {
+      "type": "n8n-nodes-base.httpRequest",
+      "name": "Upsert Vector DB",
+      "parameters": {
+        "method": "PUT",
+        "url": "http://qdrant:6333/collections/docs/points"
+      }
+    }
+  ],
+  "connections": {
+    "Nightly Refresh": {
+      "main": [
+        [
+          {
+            "node": "Firecrawl Crawl",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Firecrawl Crawl": {
+      "main": [
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30s": {
+      "main": [
+        [
+          {
+            "node": "Poll Crawl Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Crawl Status": {
+      "main": [
+        [
+          {
+            "node": "Crawl Completed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Crawl Completed?": {
+      "main": [
+        [
+          {
+            "node": "Chunk by Headers",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait 30s",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Chunk by Headers": {
+      "main": [
+        [
+          {
+            "node": "Embed Chunks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed Chunks": {
+      "main": [
+        [
+          {
+            "node": "Upsert Vector DB",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

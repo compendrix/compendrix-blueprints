@@ -1,0 +1,66 @@
+{
+  "name": "Compendrix Lead Enrichment",
+  "nodes": [
+    {
+      "type": "n8n-nodes-base.webhook",
+      "name": "HubSpot Demo Request",
+      "parameters": {
+        "path": "hubspot-demo",
+        "httpMethod": "POST"
+      }
+    },
+    {
+      "type": "n8n-nodes-base.httpRequest",
+      "name": "Sonar Domain Lookup",
+      "parameters": {
+        "url": "https://api.perplexity.ai/chat/completions",
+        "method": "POST"
+      }
+    },
+    {
+      "type": "n8n-nodes-base.httpRequest",
+      "name": "LLM Qualify (JSON schema)",
+      "parameters": {
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
+        "method": "POST"
+      }
+    },
+    {
+      "type": "n8n-nodes-base.httpRequest",
+      "name": "HubSpot Write Back",
+      "parameters": {
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts",
+        "method": "PATCH"
+      }
+    }
+  ],
+  "connections": {
+    "HubSpot Demo Request": {
+      "main": [
+        [
+          {
+            "node": "Sonar Domain Lookup"
+          }
+        ]
+      ]
+    },
+    "Sonar Domain Lookup": {
+      "main": [
+        [
+          {
+            "node": "LLM Qualify (JSON schema)"
+          }
+        ]
+      ]
+    },
+    "LLM Qualify (JSON schema)": {
+      "main": [
+        [
+          {
+            "node": "HubSpot Write Back"
+          }
+        ]
+      ]
+    }
+  }
+}
