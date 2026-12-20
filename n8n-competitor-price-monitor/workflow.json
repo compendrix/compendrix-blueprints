@@ -1,0 +1,274 @@
+{
+  "name": "Competitor Price Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "a1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/YOUR_ACTOR/runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={ \"startUrls\": {{ JSON.stringify($json.urls) }} }"
+      },
+      "id": "a2",
+      "name": "Start Apify Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "a3",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            }
+          ]
+        }
+      },
+      "id": "a4",
+      "name": "Poll Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.data.defaultDatasetId }}/items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            }
+          ]
+        }
+      },
+      "id": "a5",
+      "name": "Fetch Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Normalize + hash-skip: unchanged (sku,price,availability) hashes are dropped downstream\nconst crypto = require('crypto');\nreturn $input.all().map(item => {\n  const j = item.json;\n  const priceMinor = Math.round(parseFloat(j.price) * 100);\n  const hash = crypto.createHash('sha256').update(`${j.sku}|${priceMinor}|${j.availability}`).digest('hex');\n  return { json: { sku: j.sku, title: j.title, priceMinor, availability: j.availability, url: j.url, hash } };\n});"
+      },
+      "id": "a6",
+      "name": "Normalize + Hash",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT sku, price_minor, availability, hash FROM price_baseline WHERE sku = ANY($1)",
+        "options": {}
+      },
+      "id": "a7",
+      "name": "Load Baseline (Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Diff vs baseline; alert only beyond threshold (>=5% or >=200 minor units)\nconst baseline = {};\nfor (const row of $('Load Baseline (Postgres)').all()) baseline[row.json.sku] = row.json;\nconst alerts = [];\nfor (const item of $('Normalize + Hash').all()) {\n  const j = item.json; const old = baseline[j.sku];\n  if (!old) { alerts.push({ ...j, change: 'new_sku' }); continue; }\n  if (old.hash === j.hash) continue; // hash-skip\n  const delta = j.priceMinor - old.price_minor;\n  const pct = old.price_minor ? Math.abs(delta) / old.price_minor : 0;\n  if (pct >= 0.05 || Math.abs(delta) >= 200) alerts.push({ ...j, change: delta < 0 ? 'price_drop' : 'price_rise', oldPriceMinor: old.price_minor });\n}\nreturn alerts.map(a => ({ json: a }));"
+      },
+      "id": "a8",
+      "name": "Diff + Threshold",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1780,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#price-alerts",
+        "text": "=Competitor price change: {{ $json.title }} {{ $json.change }} {{ $json.oldPriceMinor/100 }} -> {{ $json.priceMinor/100 }} {{ $json.url }}"
+      },
+      "id": "a9",
+      "name": "Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO price_baseline (sku, price_minor, availability, hash, updated_at) VALUES ($1,$2,$3,$4,now()) ON CONFLICT (sku) DO UPDATE SET price_minor=$2, availability=$3, hash=$4, updated_at=now()",
+        "options": {}
+      },
+      "id": "a10",
+      "name": "Upsert Baseline",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2000,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Start Apify Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start Apify Actor": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Poll Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Run Status": {
+      "main": [
+        [
+          {
+            "node": "Fetch Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Dataset": {
+      "main": [
+        [
+          {
+            "node": "Normalize + Hash",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize + Hash": {
+      "main": [
+        [
+          {
+            "node": "Load Baseline (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Baseline (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "Diff + Threshold",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diff + Threshold": {
+      "main": [
+        [
+          {
+            "node": "Slack Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Baseline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
