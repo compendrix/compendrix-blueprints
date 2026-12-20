@@ -122,7 +122,9 @@
       "parameters": {
         "operation": "executeQuery",
         "query": "SELECT sku, price_minor, availability, hash FROM price_baseline WHERE sku = ANY($1)",
-        "options": {}
+        "options": {
+          "queryReplacement": "={{ $json.skus }}"
+        }
       },
       "id": "a7",
       "name": "Load Baseline (Postgres)",
@@ -164,7 +166,9 @@
       "parameters": {
         "operation": "executeQuery",
         "query": "INSERT INTO price_baseline (sku, price_minor, availability, hash, updated_at) VALUES ($1,$2,$3,$4,now()) ON CONFLICT (sku) DO UPDATE SET price_minor=$2, availability=$3, hash=$4, updated_at=now()",
-        "options": {}
+        "options": {
+          "queryReplacement": "={{ [$json.sku, $json.priceMinor, $json.availability, $json.hash] }}"
+        }
       },
       "id": "a10",
       "name": "Upsert Baseline",
