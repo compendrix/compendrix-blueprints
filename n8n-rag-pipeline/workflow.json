@@ -2,6 +2,54 @@
   "name": "Compendrix RAG Pipeline",
   "nodes": [
     {
+      "parameters": {
+        "content": "## n8n RAG Pipeline with Firecrawl\nProduction RAG ingestion: Firecrawl crawl -> chunk by markdown headers -> embed -> vector DB upsert, with scheduled hash-skip refresh.\n\n**Prerequisites:** Firecrawl API key, embedding provider key, vector DB (Qdrant/Pinecone/pgvector).\n**Estimated cost:** $1.10-$4.80 per 1,000 docs refreshed.\n**Full guide:** https://compendrix.com/workflows/n8n-rag-pipeline",
+        "height": 260,
+        "width": 760,
+        "color": 4
+      },
+      "id": "sticky-n8n-rag-pipeline-main",
+      "name": "Sticky Note \u2014 Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup\n1. Replace every `YOUR_*` placeholder with your own keys/tokens.\n2. Create the Postgres baseline/cold-lead table if your flow uses one.\n3. Set alert channel + thresholds, then activate the trigger.",
+        "height": 220,
+        "width": 520,
+        "color": 5
+      },
+      "id": "sticky-n8n-rag-pipeline-setup",
+      "name": "Sticky Note \u2014 Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Flow\nLeft to right: trigger -> fetch/scrape -> normalize/diff -> decision (IF) -> alert/write-back. Unchanged items are hash-skipped so repeat runs stay cheap.",
+        "height": 200,
+        "width": 520,
+        "color": 6
+      },
+      "id": "sticky-n8n-rag-pipeline-flow",
+      "name": "Sticky Note \u2014 How it flows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        40
+      ]
+    },
+    {
       "type": "n8n-nodes-base.scheduleTrigger",
       "name": "Nightly Refresh",
       "parameters": {
@@ -13,7 +61,13 @@
             }
           ]
         }
-      }
+      },
+      "position": [
+        240,
+        300
+      ],
+      "id": "c5283596-d47a-448f-968a-5f8dfe501f3f",
+      "typeVersion": 1
     },
     {
       "type": "n8n-nodes-base.httpRequest",
@@ -32,7 +86,13 @@
         },
         "sendBody": true,
         "jsonBody": "={\"url\": \"https://docs.example.com\", \"limit\": 1000, \"scrapeOptions\": {\"formats\": [\"markdown\"]}}"
-      }
+      },
+      "position": [
+        520,
+        300
+      ],
+      "id": "f9775126-368f-44cc-8b02-ee455102210a",
+      "typeVersion": 1
     },
     {
       "type": "n8n-nodes-base.wait",
@@ -40,7 +100,13 @@
       "parameters": {
         "amount": 30,
         "unit": "seconds"
-      }
+      },
+      "position": [
+        800,
+        300
+      ],
+      "id": "0d52c6c3-91af-4910-bb8b-390b6d4dfa55",
+      "typeVersion": 1
     },
     {
       "type": "n8n-nodes-base.httpRequest",
@@ -57,7 +123,13 @@
             }
           ]
         }
-      }
+      },
+      "position": [
+        1080,
+        300
+      ],
+      "id": "547c156e-98bb-4a18-b69a-f8d029700919",
+      "typeVersion": 1
     },
     {
       "type": "n8n-nodes-base.if",
@@ -72,14 +144,26 @@
             }
           ]
         }
-      }
+      },
+      "position": [
+        1360,
+        300
+      ],
+      "id": "7460ead2-d9dd-4eb5-b6d9-d9b7ffc382a5",
+      "typeVersion": 1
     },
     {
       "type": "n8n-nodes-base.code",
       "name": "Chunk by Headers",
       "parameters": {
         "jsCode": "// split Markdown on H2/H3, cap ~800 tokens, keep header path metadata\nreturn items.flatMap(i => chunkMarkdown(i.json.markdown, i.json.metadata.sourceURL));"
-      }
+      },
+      "position": [
+        1640,
+        300
+      ],
+      "id": "28a53489-ded6-45c5-9715-3710af5fb8e2",
+      "typeVersion": 1
     },
     {
       "type": "n8n-nodes-base.httpRequest",
@@ -87,7 +171,13 @@
       "parameters": {
         "method": "POST",
         "url": "https://api.openai.com/v1/embeddings"
-      }
+      },
+      "position": [
+        1920,
+        300
+      ],
+      "id": "a9e6fadd-5e30-4c84-ab64-d3002b7cd7cc",
+      "typeVersion": 1
     },
     {
       "type": "n8n-nodes-base.httpRequest",
@@ -95,7 +185,13 @@
       "parameters": {
         "method": "PUT",
         "url": "http://qdrant:6333/collections/docs/points"
-      }
+      },
+      "position": [
+        2200,
+        300
+      ],
+      "id": "ce06c68e-b835-4bc9-a689-0eb865c2d614",
+      "typeVersion": 1
     }
   ],
   "connections": {

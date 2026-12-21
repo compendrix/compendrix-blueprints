@@ -2,44 +2,321 @@
   "name": "Compendrix Lead Enrichment",
   "nodes": [
     {
+      "parameters": {
+        "content": "## B2B Lead Enrichment Pipeline with n8n\nB2B lead enrichment waterfall: webhook -> normalize -> corporate-domain filter -> Sonar lookup -> Gemini qualification -> score routing to HubSpot + Slack (hot) or Postgres log (cold).\n\n**Prerequisites:** HubSpot private app token, Perplexity API key, Gemini API key, Slack credential, Postgres (optional, cold-lead log).\n**Estimated cost:** ~$0.018/lead (Sonar ~$0.005 + LLM ~$0.008 + infra) vs ~$0.40/lead turnkey SaaS.\n**Full guide:** https://compendrix.com/workflows/n8n-pipeline",
+        "height": 260,
+        "width": 760,
+        "color": 4
+      },
+      "id": "sticky-n8n-pipeline-main",
+      "name": "Sticky Note \u2014 Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup\n1. Replace every `YOUR_*` placeholder with your own keys/tokens.\n2. Create the Postgres baseline/cold-lead table if your flow uses one.\n3. Set alert channel + thresholds, then activate the trigger.",
+        "height": 220,
+        "width": 520,
+        "color": 5
+      },
+      "id": "sticky-n8n-pipeline-setup",
+      "name": "Sticky Note \u2014 Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Flow\nLeft to right: trigger -> fetch/scrape -> normalize/diff -> decision (IF) -> alert/write-back. Unchanged items are hash-skipped so repeat runs stay cheap.",
+        "height": 200,
+        "width": 520,
+        "color": 6
+      },
+      "id": "sticky-n8n-pipeline-flow",
+      "name": "Sticky Note \u2014 How it flows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "demo-request",
+        "responseMode": "onReceived"
+      },
+      "id": "p1",
+      "name": "Webhook \u2014 Demo Request",
       "type": "n8n-nodes-base.webhook",
-      "name": "HubSpot Demo Request",
-      "parameters": {
-        "path": "hubspot-demo",
-        "httpMethod": "POST"
-      }
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ]
     },
     {
-      "type": "n8n-nodes-base.httpRequest",
-      "name": "Sonar Domain Lookup",
       "parameters": {
+        "jsCode": "// Normalize email/domain; derive company domain\nconst email = ($json.body?.email || $json.email || '').trim().toLowerCase();\nconst domain = email.split('@')[1] || '';\nreturn [{ json: { email, domain, name: $json.body?.name || '', company: $json.body?.company || '' } }];"
+      },
+      "id": "p2",
+      "name": "Normalize Email + Domain",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.domain }}",
+              "rightValue": "gmail|yahoo|hotmail|outlook|icloud",
+              "operator": {
+                "type": "string",
+                "operation": "notRegex"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "p3",
+      "name": "Corporate Domain?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
         "url": "https://api.perplexity.ai/chat/completions",
-        "method": "POST"
-      }
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_PERPLEXITY_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={ \"model\": \"sonar\", \"messages\": [{ \"role\": \"user\", \"content\": \"Company profile for domain \" + $json.domain + \": industry, size, HQ, what they sell.\" }] }"
+      },
+      "id": "p4",
+      "name": "Sonar Domain Lookup",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        200
+      ]
     },
     {
-      "type": "n8n-nodes-base.httpRequest",
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-goog-api-key",
+              "value": "YOUR_GEMINI_API_KEY"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={ \"contents\": [{ \"parts\": [{ \"text\": \"Qualify this B2B lead. Return JSON {score:0-100, segment, reason}. Profile: \" + JSON.stringify($json) }] }], \"generationConfig\": { \"responseMimeType\": \"application/json\" } }"
+      },
+      "id": "p5",
       "name": "LLM Qualify (JSON schema)",
-      "parameters": {
-        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent",
-        "method": "POST"
-      }
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        200
+      ]
     },
     {
-      "type": "n8n-nodes-base.httpRequest",
-      "name": "HubSpot Write Back",
       "parameters": {
-        "url": "https://api.hubapi.com/crm/v3/objects/contacts",
-        "method": "PATCH"
-      }
+        "jsCode": "// Parse + validate LLM JSON; clamp score\nlet q = {};\ntry { q = JSON.parse($json.candidates?.[0]?.content?.parts?.[0]?.text || '{}'); } catch (e) {}\nconst score = Math.max(0, Math.min(100, Number(q.score) || 0));\nreturn [{ json: { ...$('Normalize Email + Domain').first().json, score, segment: q.segment || 'unknown', reason: q.reason || '' } }];"
+      },
+      "id": "p6",
+      "name": "Parse + Validate Score",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true
+          },
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.score }}",
+              "rightValue": 70,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "p7",
+      "name": "Hot Lead? (score >= 70)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_HUBSPOT_PRIVATE_APP_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={ \"properties\": { \"lead_score\": $json.score, \"segment\": $json.segment, \"qualification_reason\": $json.reason, \"lifecyclestage\": \"salesqualifiedlead\" } }"
+      },
+      "id": "p8",
+      "name": "HubSpot Write Back (Hot)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#sales-alerts",
+        "text": "=Hot lead: {{ $json.email }} ({{ $json.domain }}) score {{ $json.score }} \u2014 {{ $json.reason }}"
+      },
+      "id": "p9",
+      "name": "Slack Alert \u2014 Hot Lead",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2480,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO cold_leads (email, domain, score, segment, created_at) VALUES ($1,$2,$3,$4,now())",
+        "options": {
+          "queryReplacement": "={{ [$json.email, $json.domain, $json.score, $json.segment] }}"
+        }
+      },
+      "id": "p10",
+      "name": "Log Cold Lead (Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2200,
+        320
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a1",
+              "name": "status",
+              "value": "skipped_free_email",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "p11",
+      "name": "Mark Skipped (Free Email)",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        1080,
+        460
+      ]
     }
   ],
   "connections": {
-    "HubSpot Demo Request": {
+    "Webhook \u2014 Demo Request": {
       "main": [
         [
           {
-            "node": "Sonar Domain Lookup"
+            "node": "Normalize Email + Domain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize Email + Domain": {
+      "main": [
+        [
+          {
+            "node": "Corporate Domain?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Corporate Domain?": {
+      "main": [
+        [
+          {
+            "node": "Sonar Domain Lookup",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Skipped (Free Email)",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -48,7 +325,9 @@
       "main": [
         [
           {
-            "node": "LLM Qualify (JSON schema)"
+            "node": "LLM Qualify (JSON schema)",
+            "type": "main",
+            "index": 0
           }
         ]
       ]
@@ -57,7 +336,49 @@
       "main": [
         [
           {
-            "node": "HubSpot Write Back"
+            "node": "Parse + Validate Score",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Parse + Validate Score": {
+      "main": [
+        [
+          {
+            "node": "Hot Lead? (score >= 70)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Hot Lead? (score >= 70)": {
+      "main": [
+        [
+          {
+            "node": "HubSpot Write Back (Hot)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Log Cold Lead (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HubSpot Write Back (Hot)": {
+      "main": [
+        [
+          {
+            "node": "Slack Alert \u2014 Hot Lead",
+            "type": "main",
+            "index": 0
           }
         ]
       ]

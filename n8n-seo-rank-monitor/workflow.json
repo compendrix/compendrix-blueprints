@@ -3,6 +3,54 @@
   "nodes": [
     {
       "parameters": {
+        "content": "## SEO Rank Monitor with n8n + Apify + x402 Audits\nSEO rank monitor: Apify SERP tracking -> position diff vs Postgres baseline -> x402 on-page audits on changed pages only -> alerts + weekly digest.\n\n**Prerequisites:** Apify token, Postgres, Slack credential, Base wallet with USDC for x402 audits.\n**Estimated cost:** 500 keywords daily ~$40.50/mo all-in on a ~$5 VPS.\n**Full guide:** https://compendrix.com/workflows/n8n-seo-rank-monitor",
+        "height": 260,
+        "width": 760,
+        "color": 4
+      },
+      "id": "sticky-n8n-seo-rank-monitor-main",
+      "name": "Sticky Note \u2014 Overview",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        200,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Setup\n1. Replace every `YOUR_*` placeholder with your own keys/tokens.\n2. Create the Postgres baseline/cold-lead table if your flow uses one.\n3. Set alert channel + thresholds, then activate the trigger.",
+        "height": 220,
+        "width": 520,
+        "color": 5
+      },
+      "id": "sticky-n8n-seo-rank-monitor-setup",
+      "name": "Sticky Note \u2014 Setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1020,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Flow\nLeft to right: trigger -> fetch/scrape -> normalize/diff -> decision (IF) -> alert/write-back. Unchanged items are hash-skipped so repeat runs stay cheap.",
+        "height": 200,
+        "width": 520,
+        "color": 6
+      },
+      "id": "sticky-n8n-seo-rank-monitor-flow",
+      "name": "Sticky Note \u2014 How it flows",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1600,
+        40
+      ]
+    },
+    {
+      "parameters": {
         "rule": {
           "interval": [
             {
