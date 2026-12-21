@@ -19,7 +19,7 @@
     },
     {
       "parameters": {
-        "content": "## Setup\n1. Replace every `YOUR_*` placeholder with your own keys/tokens.\n2. Create the Postgres baseline/cold-lead table if your flow uses one.\n3. Set alert channel + thresholds, then activate the trigger.",
+        "content": "## Setup\n1. In each HTTP Request node, select or create the native n8n credential: **HTTP Bearer Auth** (Perplexity/HubSpot/Firecrawl/Apify), **Header Auth** (custom API-key headers) or **Query Auth** \u2014 no tokens are hard-coded in this workflow.\n2. Replace non-secret placeholders (actor IDs, channels, table names).\n3. Create the Postgres baseline/cold-lead table if your flow uses one, set thresholds, then activate the trigger.",
         "height": 220,
         "width": 520,
         "color": 5
@@ -74,17 +74,11 @@
         "method": "POST",
         "url": "https://api.apify.com/v2/acts/YOUR_SERP_ACTOR/runs",
         "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_APIFY_TOKEN"
-            }
-          ]
-        },
         "sendBody": true,
         "contentType": "json",
-        "jsonBody": "={ \"queries\": {{ JSON.stringify($json.keywords) }}, \"countryCode\": \"us\" }"
+        "jsonBody": "={ \"queries\": {{ JSON.stringify($json.keywords) }}, \"countryCode\": \"us\" }",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "b2",
       "name": "Start SERP Actor",
@@ -112,15 +106,8 @@
     {
       "parameters": {
         "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_APIFY_TOKEN"
-            }
-          ]
-        }
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "b4",
       "name": "Poll Run Status",
@@ -134,15 +121,8 @@
     {
       "parameters": {
         "url": "=https://api.apify.com/v2/datasets/{{ $json.data.defaultDatasetId }}/items",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_APIFY_TOKEN"
-            }
-          ]
-        }
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "b5",
       "name": "Fetch SERP Dataset",
@@ -194,7 +174,9 @@
               "neverError": true
             }
           }
-        }
+        },
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "b8",
       "name": "x402 SEO Audit (pay $0.008 USDC)",

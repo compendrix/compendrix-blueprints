@@ -19,7 +19,7 @@
     },
     {
       "parameters": {
-        "content": "## Setup\n1. Replace every `YOUR_*` placeholder with your own keys/tokens.\n2. Create the Postgres baseline/cold-lead table if your flow uses one.\n3. Set alert channel + thresholds, then activate the trigger.",
+        "content": "## Setup\n1. In each HTTP Request node, select or create the native n8n credential: **HTTP Bearer Auth** (Perplexity/HubSpot/Firecrawl/Apify), **Header Auth** (custom API-key headers) or **Query Auth** \u2014 no tokens are hard-coded in this workflow.\n2. Replace non-secret placeholders (actor IDs, channels, table names).\n3. Create the Postgres baseline/cold-lead table if your flow uses one, set thresholds, then activate the trigger.",
         "height": 220,
         "width": 520,
         "color": 5
@@ -76,16 +76,10 @@
         "method": "POST",
         "url": "https://api.firecrawl.dev/v1/crawl",
         "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer {{$env.FIRECRAWL_API_KEY}}"
-            }
-          ]
-        },
         "sendBody": true,
-        "jsonBody": "={\"url\": \"https://docs.example.com\", \"limit\": 1000, \"scrapeOptions\": {\"formats\": [\"markdown\"]}}"
+        "jsonBody": "={\"url\": \"https://docs.example.com\", \"limit\": 1000, \"scrapeOptions\": {\"formats\": [\"markdown\"]}}",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "position": [
         520,
@@ -114,15 +108,8 @@
       "parameters": {
         "method": "GET",
         "url": "=https://api.firecrawl.dev/v1/crawl/{{$json.id}}",
-        "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer {{$env.FIRECRAWL_API_KEY}}"
-            }
-          ]
-        }
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "position": [
         1080,
@@ -170,7 +157,9 @@
       "name": "Embed Chunks",
       "parameters": {
         "method": "POST",
-        "url": "https://api.openai.com/v1/embeddings"
+        "url": "https://api.openai.com/v1/embeddings",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "position": [
         1920,
@@ -184,7 +173,9 @@
       "name": "Upsert Vector DB",
       "parameters": {
         "method": "PUT",
-        "url": "http://qdrant:6333/collections/docs/points"
+        "url": "http://qdrant:6333/collections/docs/points",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "position": [
         2200,

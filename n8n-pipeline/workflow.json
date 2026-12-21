@@ -19,7 +19,7 @@
     },
     {
       "parameters": {
-        "content": "## Setup\n1. Replace every `YOUR_*` placeholder with your own keys/tokens.\n2. Create the Postgres baseline/cold-lead table if your flow uses one.\n3. Set alert channel + thresholds, then activate the trigger.",
+        "content": "## Setup\n1. In each HTTP Request node, select or create the native n8n credential: **HTTP Bearer Auth** (Perplexity/HubSpot/Firecrawl/Apify), **Header Auth** (custom API-key headers) or **Query Auth** \u2014 no tokens are hard-coded in this workflow.\n2. Replace non-secret placeholders (actor IDs, channels, table names).\n3. Create the Postgres baseline/cold-lead table if your flow uses one, set thresholds, then activate the trigger.",
         "height": 220,
         "width": 520,
         "color": 5
@@ -111,17 +111,11 @@
         "method": "POST",
         "url": "https://api.perplexity.ai/chat/completions",
         "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_PERPLEXITY_API_KEY"
-            }
-          ]
-        },
         "sendBody": true,
         "contentType": "json",
-        "jsonBody": "={ \"model\": \"sonar\", \"messages\": [{ \"role\": \"user\", \"content\": \"Company profile for domain \" + $json.domain + \": industry, size, HQ, what they sell.\" }] }"
+        "jsonBody": "={ \"model\": \"sonar\", \"messages\": [{ \"role\": \"user\", \"content\": \"Company profile for domain \" + $json.domain + \": industry, size, HQ, what they sell.\" }] }",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "p4",
       "name": "Sonar Domain Lookup",
@@ -137,17 +131,11 @@
         "method": "POST",
         "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
         "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "x-goog-api-key",
-              "value": "YOUR_GEMINI_API_KEY"
-            }
-          ]
-        },
         "sendBody": true,
         "contentType": "json",
-        "jsonBody": "={ \"contents\": [{ \"parts\": [{ \"text\": \"Qualify this B2B lead. Return JSON {score:0-100, segment, reason}. Profile: \" + JSON.stringify($json) }] }], \"generationConfig\": { \"responseMimeType\": \"application/json\" } }"
+        "jsonBody": "={ \"contents\": [{ \"parts\": [{ \"text\": \"Qualify this B2B lead. Return JSON {score:0-100, segment, reason}. Profile: \" + JSON.stringify($json) }] }], \"generationConfig\": { \"responseMimeType\": \"application/json\" } }",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth"
       },
       "id": "p5",
       "name": "LLM Qualify (JSON schema)",
@@ -205,17 +193,11 @@
         "method": "PATCH",
         "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
         "sendHeaders": true,
-        "headerParameters": {
-          "parameters": [
-            {
-              "name": "Authorization",
-              "value": "Bearer YOUR_HUBSPOT_PRIVATE_APP_TOKEN"
-            }
-          ]
-        },
         "sendBody": true,
         "contentType": "json",
-        "jsonBody": "={ \"properties\": { \"lead_score\": $json.score, \"segment\": $json.segment, \"qualification_reason\": $json.reason, \"lifecyclestage\": \"salesqualifiedlead\" } }"
+        "jsonBody": "={ \"properties\": { \"lead_score\": $json.score, \"segment\": $json.segment, \"qualification_reason\": $json.reason, \"lifecyclestage\": \"salesqualifiedlead\" } }",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "p8",
       "name": "HubSpot Write Back (Hot)",
