@@ -1,0 +1,287 @@
+{
+  "name": "SEO Rank Monitor",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "b1",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.apify.com/v2/acts/YOUR_SERP_ACTOR/runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={ \"queries\": {{ JSON.stringify($json.keywords) }}, \"countryCode\": \"us\" }"
+      },
+      "id": "b2",
+      "name": "Start SERP Actor",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        460,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "amount": 45,
+        "unit": "seconds"
+      },
+      "id": "b3",
+      "name": "Wait",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/actor-runs/{{ $json.data.id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            }
+          ]
+        }
+      },
+      "id": "b4",
+      "name": "Poll Run Status",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        900,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "url": "=https://api.apify.com/v2/datasets/{{ $json.data.defaultDatasetId }}/items",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "Bearer YOUR_APIFY_TOKEN"
+            }
+          ]
+        }
+      },
+      "id": "b5",
+      "name": "Fetch SERP Dataset",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1120,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT keyword, position, url FROM rank_baseline",
+        "options": {}
+      },
+      "id": "b6",
+      "name": "Load Baseline (Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1340,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "// Diff positions vs baseline; flag drops >=3 or top-10 exits\nconst baseline = {};\nfor (const row of $('Load Baseline (Postgres)').all()) baseline[row.json.keyword] = row.json;\nconst out = [];\nfor (const item of $('Fetch SERP Dataset').all()) {\n  const j = item.json; const old = baseline[j.keyword];\n  if (!old) { out.push({ json: { ...j, change: 'new_keyword' } }); continue; }\n  const delta = j.position - old.position;\n  if (delta >= 3 || (old.position <= 10 && j.position > 10))\n    out.push({ json: { ...j, change: 'rank_drop', oldPosition: old.position } });\n}\nreturn out;"
+      },
+      "id": "b7",
+      "name": "Diff Positions",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1560,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.compendrix.com/v1/seo-schema",
+        "sendBody": true,
+        "contentType": "json",
+        "jsonBody": "={ \"url\": {{ JSON.stringify($json.url) }} }",
+        "options": {
+          "response": {
+            "response": {
+              "neverError": true
+            }
+          }
+        }
+      },
+      "id": "b8",
+      "name": "x402 SEO Audit (pay $0.008 USDC)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1780,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#seo-alerts",
+        "text": "=Rank drop: '{{ $json.keyword }}' {{ $json.oldPosition }} -> {{ $json.position }} {{ $json.url }}"
+      },
+      "id": "b9",
+      "name": "Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        2000,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO rank_baseline (keyword, position, url, updated_at) VALUES ($1,$2,$3,now()) ON CONFLICT (keyword) DO UPDATE SET position=$2, url=$3, updated_at=now()",
+        "options": {
+          "queryReplacement": "={{ [$json.keyword, $json.position, $json.url] }}"
+        }
+      },
+      "id": "b10",
+      "name": "Upsert Baseline",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        2000,
+        420
+      ]
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Start SERP Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Start SERP Actor": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Poll Run Status",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll Run Status": {
+      "main": [
+        [
+          {
+            "node": "Fetch SERP Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch SERP Dataset": {
+      "main": [
+        [
+          {
+            "node": "Load Baseline (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load Baseline (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "Diff Positions",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Diff Positions": {
+      "main": [
+        [
+          {
+            "node": "x402 SEO Audit (pay $0.008 USDC)",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Upsert Baseline",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "x402 SEO Audit (pay $0.008 USDC)": {
+      "main": [
+        [
+          {
+            "node": "Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
