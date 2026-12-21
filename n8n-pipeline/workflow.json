@@ -3,13 +3,13 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## B2B Lead Enrichment Pipeline with n8n\nB2B lead enrichment waterfall: webhook -> normalize -> corporate-domain filter -> Sonar lookup -> Gemini qualification -> score routing to HubSpot + Slack (hot) or Postgres log (cold).\n\n**Prerequisites:** HubSpot private app token, Perplexity API key, Gemini API key, Slack credential, Postgres (optional, cold-lead log).\n**Estimated cost:** ~$0.018/lead (Sonar ~$0.005 + LLM ~$0.008 + infra) vs ~$0.40/lead turnkey SaaS.\n**Full guide:** https://compendrix.com/workflows/n8n-pipeline",
-        "height": 260,
+        "content": "## B2B Lead Enrichment and Qualification\n\n### Who is this for?\nSales and growth teams receiving demo requests who want instant lead qualification without per-lead SaaS pricing.\n\n### What it does\nEnriches each lead with a company profile, scores it with an LLM, routes hot leads to HubSpot + Slack and logs cold leads to Postgres. About $0.018 per lead.\n\n### How it works\n1. A webhook receives the demo request (name, email, company).\n2. The email domain is normalized and free-mail domains are filtered out.\n3. Perplexity Sonar builds a company profile from the domain.\n4. Gemini returns a structured score (0-100), segment and reason.\n5. Score >= 70: HubSpot contact is upserted and Slack is alerted. Below: the lead is logged as cold.\n\n### How to set up\n1. Create HTTP Bearer Auth credentials for Perplexity and HubSpot, Header Auth for Gemini.\n2. Select your Slack and Postgres credentials.\n3. Activate and POST a test payload: {\"name\":\"Ana\",\"email\":\"ana@acme.com\",\"company\":\"Acme\"}.\n\n### Requirements\nPerplexity, Gemini and HubSpot accounts; Slack workspace; Postgres (optional cold-lead log).",
+        "height": 520,
         "width": 760,
-        "color": 4
+        "color": 5
       },
-      "id": "sticky-n8n-pipeline-main",
-      "name": "Sticky Note \u2014 Overview",
+      "id": "e0772b14-9511-4783-a7df-dcd51da93184",
+      "name": "Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -19,13 +19,13 @@
     },
     {
       "parameters": {
-        "content": "## Setup\n1. In each HTTP Request node, select or create the native n8n credential: **HTTP Bearer Auth** (Perplexity/HubSpot/Firecrawl/Apify), **Header Auth** (custom API-key headers) or **Query Auth** \u2014 no tokens are hard-coded in this workflow.\n2. Replace non-secret placeholders (actor IDs, channels, table names).\n3. Create the Postgres baseline/cold-lead table if your flow uses one, set thresholds, then activate the trigger.",
-        "height": 220,
+        "content": "## Intake\nWebhook receives the demo request; email and domain are normalized and free-mail domains are filtered.",
+        "height": 180,
         "width": 520,
-        "color": 5
+        "color": 1
       },
-      "id": "sticky-n8n-pipeline-setup",
-      "name": "Sticky Note \u2014 Setup",
+      "id": "a0044b60-d6b6-4e5f-9042-320daa5015de",
+      "name": "Sticky Note1",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -35,17 +35,33 @@
     },
     {
       "parameters": {
-        "content": "## Flow\nLeft to right: trigger -> fetch/scrape -> normalize/diff -> decision (IF) -> alert/write-back. Unchanged items are hash-skipped so repeat runs stay cheap.",
-        "height": 200,
+        "content": "## Enrich and score\nSonar profiles the company; Gemini returns a structured score that is parsed and validated.",
+        "height": 180,
         "width": 520,
-        "color": 6
+        "color": 1
       },
-      "id": "sticky-n8n-pipeline-flow",
-      "name": "Sticky Note \u2014 How it flows",
+      "id": "3b8d2918-9164-4ab4-850b-0e5c022b263a",
+      "name": "Sticky Note2",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1600,
+        1580,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Routing\nHot leads go to HubSpot + Slack; cold leads are logged to Postgres.",
+        "height": 180,
+        "width": 520,
+        "color": 4
+      },
+      "id": "058239e6-64b0-478a-b7f6-b50df4f3022a",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2140,
         40
       ]
     },
@@ -87,7 +103,7 @@
             {
               "id": "c1",
               "leftValue": "={{ $json.domain }}",
-              "rightValue": "gmail|yahoo|hotmail|outlook|icloud",
+              "rightValue": "^(gmail|yahoo|hotmail|outlook|icloud)\\.(com|com\\.br|net|org)$",
               "operator": {
                 "type": "string",
                 "operation": "notRegex"
@@ -135,7 +151,7 @@
         "contentType": "json",
         "jsonBody": "={ \"contents\": [{ \"parts\": [{ \"text\": \"Qualify this B2B lead. Return JSON {score:0-100, segment, reason}. Profile: \" + JSON.stringify($json) }] }], \"generationConfig\": { \"responseMimeType\": \"application/json\" } }",
         "authentication": "genericCredentialType",
-        "genericAuthType": "httpHeaderAuth"
+        "genericAuthType": "httpBearerAuth"
       },
       "id": "p5",
       "name": "LLM Qualify (JSON schema)",
@@ -191,7 +207,7 @@
     {
       "parameters": {
         "method": "PATCH",
-        "url": "https://api.hubapi.com/crm/v3/objects/contacts/search",
+        "url": "https://api.hubapi.com/crm/v3/objects/contacts/{{ $json.email }}?idProperty=email",
         "sendHeaders": true,
         "sendBody": true,
         "contentType": "json",
@@ -211,7 +227,9 @@
     {
       "parameters": {
         "channel": "#sales-alerts",
-        "text": "=Hot lead: {{ $json.email }} ({{ $json.domain }}) score {{ $json.score }} \u2014 {{ $json.reason }}"
+        "text": "=Hot lead: {{ $json.email }} ({{ $json.domain }}) score {{ $json.score }} \u2014 {{ $json.reason }}",
+        "resource": "message",
+        "operation": "post"
       },
       "id": "p9",
       "name": "Slack Alert \u2014 Hot Lead",
@@ -220,7 +238,13 @@
       "position": [
         2480,
         120
-      ]
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      }
     },
     {
       "parameters": {
@@ -237,7 +261,13 @@
       "position": [
         2200,
         320
-      ]
+      ],
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "Postgres account"
+        }
+      }
     },
     {
       "parameters": {

@@ -3,13 +3,13 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## SEO Rank Monitor with n8n + Apify + x402 Audits\nSEO rank monitor: Apify SERP tracking -> position diff vs Postgres baseline -> x402 on-page audits on changed pages only -> alerts + weekly digest.\n\n**Prerequisites:** Apify token, Postgres, Slack credential, Base wallet with USDC for x402 audits.\n**Estimated cost:** 500 keywords daily ~$40.50/mo all-in on a ~$5 VPS.\n**Full guide:** https://compendrix.com/workflows/n8n-seo-rank-monitor",
-        "height": 260,
+        "content": "## SEO Rank Monitor with On-Page Audits\n\n### Who is this for?\nSEO teams and site owners tracking keyword positions who want to know why a page dropped, not just that it did.\n\n### What it does\nTracks daily keyword positions, diffs them against a baseline, requests an on-page audit for pages that moved, and alerts on drops. 500 keywords daily runs about $40/month all-in.\n\n### How it works\n1. A schedule triggers the run; a configuration node holds keywords and location.\n2. An Apify SERP actor fetches current positions.\n3. Positions are diffed against the Postgres baseline.\n4. Dropped pages get an on-page audit request; Slack receives the alert with old and new positions.\n\n### How to set up\n1. Edit the configuration node: keywords, country, Slack channel.\n2. Create an HTTP Bearer Auth credential for Apify; select Slack and Postgres credentials.\n3. Create the rank_baseline table (SQL in the setup note). The audit API is pay-per-call via x402; see the setup note.\n\n### Requirements\nApify account, Postgres, Slack workspace.",
+        "height": 520,
         "width": 760,
-        "color": 4
+        "color": 5
       },
-      "id": "sticky-n8n-seo-rank-monitor-main",
-      "name": "Sticky Note \u2014 Overview",
+      "id": "5587fd7d-3e26-4d9e-b7bb-bd7efd5b8b5d",
+      "name": "Sticky Note",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -19,13 +19,13 @@
     },
     {
       "parameters": {
-        "content": "## Setup\n1. In each HTTP Request node, select or create the native n8n credential: **HTTP Bearer Auth** (Perplexity/HubSpot/Firecrawl/Apify), **Header Auth** (custom API-key headers) or **Query Auth** \u2014 no tokens are hard-coded in this workflow.\n2. Replace non-secret placeholders (actor IDs, channels, table names).\n3. Create the Postgres baseline/cold-lead table if your flow uses one, set thresholds, then activate the trigger.",
-        "height": 220,
+        "content": "## Configure and fetch\nEdit the configuration node, then the SERP actor fetches positions.",
+        "height": 180,
         "width": 520,
-        "color": 5
+        "color": 2
       },
-      "id": "sticky-n8n-seo-rank-monitor-setup",
-      "name": "Sticky Note \u2014 Setup",
+      "id": "95f5b809-4e9a-41f5-9e58-d41ab6756b68",
+      "name": "Sticky Note1",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
@@ -35,17 +35,33 @@
     },
     {
       "parameters": {
-        "content": "## Flow\nLeft to right: trigger -> fetch/scrape -> normalize/diff -> decision (IF) -> alert/write-back. Unchanged items are hash-skipped so repeat runs stay cheap.",
-        "height": 200,
+        "content": "## Diff and audit\nCompare with the baseline; audit pages that dropped.",
+        "height": 180,
         "width": 520,
-        "color": 6
+        "color": 1
       },
-      "id": "sticky-n8n-seo-rank-monitor-flow",
-      "name": "Sticky Note \u2014 How it flows",
+      "id": "b0b94370-b62d-4dfe-a6ec-631842996eb6",
+      "name": "Sticky Note2",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1600,
+        1580,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## Alert and store\nSlack alert with old/new positions; baseline updated.",
+        "height": 180,
+        "width": 520,
+        "color": 4
+      },
+      "id": "02236af8-fe59-431f-9bb1-d731f3518692",
+      "name": "Sticky Note3",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2140,
         40
       ]
     },
@@ -67,6 +83,40 @@
       "position": [
         240,
         300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "f1",
+              "name": "keywords",
+              "value": "n8n pricing,cheap vps for n8n",
+              "type": "string"
+            },
+            {
+              "id": "f2",
+              "name": "countryCode",
+              "value": "us",
+              "type": "string"
+            },
+            {
+              "id": "f3",
+              "name": "slackChannel",
+              "value": "#seo-alerts",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "id": "3318ffbe-d5f8-4cfb-a56c-21bfb94d8621",
+      "name": "Configuration",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        460
       ]
     },
     {
@@ -146,7 +196,13 @@
       "position": [
         1340,
         300
-      ]
+      ],
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "Postgres account"
+        }
+      }
     },
     {
       "parameters": {
@@ -179,7 +235,7 @@
         "genericAuthType": "httpBearerAuth"
       },
       "id": "b8",
-      "name": "x402 SEO Audit (pay $0.008 USDC)",
+      "name": "On-Page Audit Request (x402)",
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
@@ -190,7 +246,9 @@
     {
       "parameters": {
         "channel": "#seo-alerts",
-        "text": "=Rank drop: '{{ $json.keyword }}' {{ $json.oldPosition }} -> {{ $json.position }} {{ $json.url }}"
+        "text": "=Rank drop: '{{ $json.keyword }}' {{ $json.oldPosition }} -> {{ $json.position }} {{ $json.url }}",
+        "resource": "message",
+        "operation": "post"
       },
       "id": "b9",
       "name": "Slack Alert",
@@ -199,7 +257,13 @@
       "position": [
         2000,
         200
-      ]
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": null,
+          "name": "Slack account"
+        }
+      }
     },
     {
       "parameters": {
@@ -216,6 +280,41 @@
       "position": [
         2000,
         420
+      ],
+      "credentials": {
+        "postgres": {
+          "id": null,
+          "name": "Postgres account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.data.status }}",
+              "rightValue": "SUCCEEDED",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      },
+      "id": "1d635b2a-e29c-4d85-993f-189d01f2d0f5",
+      "name": "Run Finished?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        460
       ]
     }
   ],
@@ -224,7 +323,7 @@
       "main": [
         [
           {
-            "node": "Start SERP Actor",
+            "node": "Configuration",
             "type": "main",
             "index": 0
           }
@@ -257,7 +356,7 @@
       "main": [
         [
           {
-            "node": "Fetch SERP Dataset",
+            "node": "Run Finished?",
             "type": "main",
             "index": 0
           }
@@ -290,7 +389,7 @@
       "main": [
         [
           {
-            "node": "x402 SEO Audit (pay $0.008 USDC)",
+            "node": "On-Page Audit Request (x402)",
             "type": "main",
             "index": 0
           },
@@ -302,11 +401,40 @@
         ]
       ]
     },
-    "x402 SEO Audit (pay $0.008 USDC)": {
+    "On-Page Audit Request (x402)": {
       "main": [
         [
           {
             "node": "Slack Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Configuration": {
+      "main": [
+        [
+          {
+            "node": "Start SERP Actor",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Finished?": {
+      "main": [
+        [
+          {
+            "node": "Fetch SERP Dataset",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Wait",
             "type": "main",
             "index": 0
           }
