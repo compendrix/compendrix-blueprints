@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## Competitor Price Monitor with Threshold Alerts\n\n### Who is this for?\nE-commerce and pricing teams tracking competitor prices who only want alerts when prices actually move.\n\n### What it does\nScrapes competitor product pages on a schedule, diffs prices against a stored baseline and alerts only beyond your threshold. 500 SKUs daily costs about $34.50/month in scraping.\n\n### How it works\n1. A schedule triggers the run; a configuration node holds URLs and thresholds.\n2. An Apify actor scrapes current prices; unchanged items are hash-skipped.\n3. Prices are diffed against the Postgres baseline.\n4. Moves beyond the threshold send a Slack alert; the baseline is updated.\n\n### How to set up\n1. Edit the configuration node: product URLs, alert threshold, Slack channel.\n2. Create an HTTP Bearer Auth credential for Apify; select Slack and Postgres credentials.\n3. Create the price_baseline table (SQL in the setup note).\n\n### Requirements\nApify account, Postgres, Slack workspace.",
-        "height": 520,
-        "width": 760,
+        "content": "## Competitor Price Monitor with Threshold Alerts\n\n### Who is this for?\nE-commerce and pricing teams tracking competitor prices who only want alerts when prices actually move.\n\n### What this workflow does\nScrapes competitor product pages on a schedule, diffs prices against a stored baseline and alerts only beyond your threshold. 500 SKUs daily costs about $34.50/month in scraping.\n\n### How it works\n1. A schedule triggers the run; a Configuration node holds URLs and thresholds.\n2. An Apify actor scrapes current prices; unchanged items are hash-skipped.\n3. Prices are diffed against the Postgres baseline.\n4. Moves beyond the threshold send a Slack alert; the baseline is updated.\n\n### Setup steps\n1. Edit the Configuration node: product URLs, alert threshold, Slack channel.\n2. Replace YOUR_ACTOR in the Apify URL with your actor ID.\n3. Create an HTTP Bearer Auth credential for Apify; select Slack and Postgres credentials.\n4. Create the price_baseline table in Postgres, then run once to seed it.\n\n### Prerequisites / Credentials\nApify account, Postgres and a Slack workspace. No API key is hard-coded: every secret lives in an n8n credential.\n\n### Customization\nTune the schedule (daily vs hourly is the main cost lever), the alert threshold, or add an email/weekly-digest branch after the diff.",
+        "height": 530,
+        "width": 740,
         "color": 5
       },
       "id": "4027f3fb-b94a-47d0-a592-0aecf1905a49",
@@ -13,15 +13,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        200,
+        40,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Configure and scrape\nEdit the configuration node, then Apify scrapes current prices.",
-        "height": 180,
-        "width": 520,
+        "content": "## 1 \u00b7 Trigger & configure\nA schedule starts the run. Edit the Configuration node: product URLs, alert threshold and Slack channel live there.",
+        "height": 530,
+        "width": 300,
         "color": 2
       },
       "id": "03a6215e-c984-4a74-92e9-89ac51efc22d",
@@ -29,39 +29,55 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1020,
+        840,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Diff\nHash-skip unchanged items; compare against the Postgres baseline.",
-        "height": 180,
-        "width": 520,
-        "color": 1
+        "content": "## 2 \u00b7 Scrape\nAn Apify actor scrapes current prices asynchronously; the workflow waits, polls the run status, then fetches the dataset.",
+        "height": 530,
+        "width": 1140,
+        "color": 3
       },
       "id": "174c2c2a-346a-46e2-94a7-e9ccaab26f17",
       "name": "Sticky Note2",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1580,
+        1180,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Alert and store\nThreshold moves alert Slack; baseline is updated for the next run.",
-        "height": 180,
-        "width": 520,
-        "color": 4
+        "content": "## 3 \u00b7 Diff vs baseline\nResults are normalized and hash-skipped when unchanged, then diffed against the Postgres baseline to find real price moves.",
+        "height": 530,
+        "width": 860,
+        "color": 6
       },
       "id": "4fe1f2d0-3f38-4c6f-ae59-59dc44e5d500",
       "name": "Sticky Note3",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2140,
+        2360,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4 \u00b7 Alert & store\nMoves beyond your threshold send a Slack alert, and the baseline is upserted so the next run diffs against fresh prices.",
+        "height": 530,
+        "width": 300,
+        "color": 7
+      },
+      "id": "50749127-0b0e-4a71-bf7a-288b11439a60",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3260,
         40
       ]
     },
@@ -81,8 +97,8 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        240,
-        300
+        880,
+        210
       ]
     },
     {
@@ -115,8 +131,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        240,
-        460
+        880,
+        410
       ]
     },
     {
@@ -135,8 +151,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        460,
-        300
+        1220,
+        210
       ]
     },
     {
@@ -149,8 +165,8 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        680,
-        300
+        1500,
+        210
       ]
     },
     {
@@ -164,8 +180,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        900,
-        300
+        1780,
+        210
       ]
     },
     {
@@ -179,8 +195,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1120,
-        300
+        2060,
+        210
       ]
     },
     {
@@ -192,8 +208,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1340,
-        300
+        2400,
+        210
       ]
     },
     {
@@ -209,8 +225,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        1560,
-        300
+        2680,
+        210
       ],
       "credentials": {
         "postgres": {
@@ -228,8 +244,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1780,
-        300
+        2960,
+        210
       ]
     },
     {
@@ -244,8 +260,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        2000,
-        200
+        3300,
+        210
       ],
       "credentials": {
         "slackApi": {
@@ -267,8 +283,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        2000,
-        420
+        3300,
+        410
       ],
       "credentials": {
         "postgres": {
@@ -302,8 +318,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1040,
-        460
+        1780,
+        410
       ]
     }
   ],

@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## B2B Lead Enrichment and Qualification\n\n### Who is this for?\nSales and growth teams receiving demo requests who want instant lead qualification without per-lead SaaS pricing.\n\n### What it does\nEnriches each lead with a company profile, scores it with an LLM, routes hot leads to HubSpot + Slack and logs cold leads to Postgres. About $0.018 per lead.\n\n### How it works\n1. A webhook receives the demo request (name, email, company).\n2. The email domain is normalized and free-mail domains are filtered out.\n3. Perplexity Sonar builds a company profile from the domain.\n4. Gemini returns a structured score (0-100), segment and reason.\n5. Score >= 70: HubSpot contact is upserted and Slack is alerted. Below: the lead is logged as cold.\n\n### How to set up\n1. Create HTTP Bearer Auth credentials for Perplexity and HubSpot, Header Auth for Gemini.\n2. Select your Slack and Postgres credentials.\n3. Activate and POST a test payload: {\"name\":\"Ana\",\"email\":\"ana@acme.com\",\"company\":\"Acme\"}.\n\n### Requirements\nPerplexity, Gemini and HubSpot accounts; Slack workspace; Postgres (optional cold-lead log).",
-        "height": 520,
-        "width": 760,
+        "content": "## B2B Lead Enrichment and Qualification\n\n### Who is this for?\nSales and growth teams receiving demo requests who want instant lead qualification without per-lead SaaS pricing.\n\n### What this workflow does\nEnriches each lead with a company profile, scores it with an LLM, routes hot leads to HubSpot + Slack and logs cold leads to Postgres. About $0.018 per lead.\n\n### How it works\n1. A webhook receives the demo request (name, email, company).\n2. The email domain is normalized and free-mail domains are filtered out.\n3. Perplexity Sonar builds a company profile from the domain.\n4. Gemini returns a structured score (0-100), segment and reason.\n5. Score >= 70: the HubSpot contact is upserted and Slack is alerted. Below: the lead is logged as cold.\n\n### Setup steps\n1. Create HTTP Bearer Auth credentials for Perplexity and HubSpot, and Header Auth for Gemini.\n2. Select your Slack and Postgres credentials.\n3. Activate, then POST a test payload: {\"name\":\"Ana\",\"email\":\"ana@acme.com\",\"company\":\"Acme\"}.\n\n### Prerequisites / Credentials\nPerplexity, Gemini and HubSpot accounts; a Slack workspace; Postgres for the optional cold-lead log. No API key is hard-coded: every secret lives in an n8n credential.\n\n### Customization\nChange the hot-lead threshold in the \"Hot Lead?\" node, adapt the scoring prompt and JSON schema to your ICP, or swap Slack for email/Teams alerts.",
+        "height": 530,
+        "width": 740,
         "color": 5
       },
       "id": "e0772b14-9511-4783-a7df-dcd51da93184",
@@ -13,55 +13,71 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        200,
+        40,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Intake\nWebhook receives the demo request; email and domain are normalized and free-mail domains are filtered.",
-        "height": 180,
-        "width": 520,
-        "color": 1
+        "content": "## 1 \u00b7 Intake\nThe webhook receives the demo request; the email and domain are normalized and free-mail domains are filtered out before any paid API call.",
+        "height": 530,
+        "width": 860,
+        "color": 2
       },
       "id": "a0044b60-d6b6-4e5f-9042-320daa5015de",
       "name": "Sticky Note1",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1020,
+        840,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Enrich and score\nSonar profiles the company; Gemini returns a structured score that is parsed and validated.",
-        "height": 180,
-        "width": 520,
-        "color": 1
+        "content": "## 2 \u00b7 Enrich\nPerplexity Sonar profiles the company from its domain and Gemini scores the lead. Free-mail signups are marked as skipped instead.",
+        "height": 530,
+        "width": 580,
+        "color": 3
       },
       "id": "3b8d2918-9164-4ab4-850b-0e5c022b263a",
       "name": "Sticky Note2",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1580,
+        1740,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Routing\nHot leads go to HubSpot + Slack; cold leads are logged to Postgres.",
-        "height": 180,
-        "width": 520,
-        "color": 4
+        "content": "## 3 \u00b7 Score & decide\nThe LLM output is parsed and validated against the JSON schema, then the score decides the route: hot (>= 70) or cold.",
+        "height": 530,
+        "width": 580,
+        "color": 6
       },
       "id": "058239e6-64b0-478a-b7f6-b50df4f3022a",
       "name": "Sticky Note3",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2140,
+        2360,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4 \u00b7 Route\nHot leads are upserted into HubSpot by email and announced in Slack; cold leads are logged to Postgres for later nurture.",
+        "height": 530,
+        "width": 580,
+        "color": 7
+      },
+      "id": "29f15df7-ee6a-49cd-827f-c4f596922a02",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        2980,
         40
       ]
     },
@@ -76,8 +92,8 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2,
       "position": [
-        240,
-        300
+        880,
+        210
       ]
     },
     {
@@ -89,8 +105,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        520,
-        300
+        1160,
+        210
       ]
     },
     {
@@ -118,8 +134,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        800,
-        300
+        1440,
+        210
       ]
     },
     {
@@ -138,8 +154,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1080,
-        200
+        1780,
+        210
       ]
     },
     {
@@ -158,8 +174,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1360,
-        200
+        2060,
+        210
       ]
     },
     {
@@ -171,8 +187,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1640,
-        200
+        2400,
+        210
       ]
     },
     {
@@ -200,8 +216,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1920,
-        200
+        2680,
+        210
       ]
     },
     {
@@ -220,8 +236,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        2200,
-        120
+        3020,
+        210
       ]
     },
     {
@@ -236,8 +252,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        2480,
-        120
+        3300,
+        210
       ],
       "credentials": {
         "slackApi": {
@@ -259,8 +275,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        2200,
-        320
+        3020,
+        410
       ],
       "credentials": {
         "postgres": {
@@ -287,8 +303,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        1080,
-        460
+        1780,
+        410
       ]
     }
   ],

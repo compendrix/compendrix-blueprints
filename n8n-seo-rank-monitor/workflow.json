@@ -3,9 +3,9 @@
   "nodes": [
     {
       "parameters": {
-        "content": "## SEO Rank Monitor with On-Page Audits\n\n### Who is this for?\nSEO teams and site owners tracking keyword positions who want to know why a page dropped, not just that it did.\n\n### What it does\nTracks daily keyword positions, diffs them against a baseline, requests an on-page audit for pages that moved, and alerts on drops. 500 keywords daily runs about $40/month all-in.\n\n### How it works\n1. A schedule triggers the run; a configuration node holds keywords and location.\n2. An Apify SERP actor fetches current positions.\n3. Positions are diffed against the Postgres baseline.\n4. Dropped pages get an on-page audit request; Slack receives the alert with old and new positions.\n\n### How to set up\n1. Edit the configuration node: keywords, country, Slack channel.\n2. Create an HTTP Bearer Auth credential for Apify; select Slack and Postgres credentials.\n3. Create the rank_baseline table (SQL in the setup note). The audit API is pay-per-call via x402; see the setup note.\n\n### Requirements\nApify account, Postgres, Slack workspace.",
-        "height": 520,
-        "width": 760,
+        "content": "## SEO Rank Monitor with On-Page Audits\n\n### Who is this for?\nSEO teams and site owners tracking keyword positions who want to know why a page dropped, not just that it did.\n\n### What this workflow does\nTracks daily keyword positions, diffs them against a baseline, requests an on-page audit for pages that moved, and alerts on drops. 500 keywords daily runs about $40/month all-in.\n\n### How it works\n1. A schedule triggers the run; a Configuration node holds keywords and location.\n2. An Apify SERP actor fetches current positions.\n3. Positions are diffed against the Postgres baseline.\n4. Dropped pages get an on-page audit request; Slack receives the alert with old and new positions.\n\n### Setup steps\n1. Edit the Configuration node: keywords, country, Slack channel.\n2. Replace YOUR_SERP_ACTOR in the Apify URL with your actor ID.\n3. Create an HTTP Bearer Auth credential for Apify; select Slack and Postgres credentials.\n4. Create the rank_baseline table in Postgres, then run once to seed it.\n\n### Prerequisites / Credentials\nApify account, Postgres and a Slack workspace. The audit API is pay-per-call via x402. No API key is hard-coded: every secret lives in an n8n credential.\n\n### Customization\nSplit keywords into daily/weekly tiers to cut SERP cost, change the drop threshold that triggers an audit, or send alerts to email instead of Slack.",
+        "height": 530,
+        "width": 740,
         "color": 5
       },
       "id": "5587fd7d-3e26-4d9e-b7bb-bd7efd5b8b5d",
@@ -13,15 +13,15 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        200,
+        40,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Configure and fetch\nEdit the configuration node, then the SERP actor fetches positions.",
-        "height": 180,
-        "width": 520,
+        "content": "## 1 \u00b7 Trigger & configure\nA schedule starts the run. Edit the Configuration node: keywords, country/location and Slack channel live there.",
+        "height": 530,
+        "width": 300,
         "color": 2
       },
       "id": "95f5b809-4e9a-41f5-9e58-d41ab6756b68",
@@ -29,39 +29,55 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1020,
+        840,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Diff and audit\nCompare with the baseline; audit pages that dropped.",
-        "height": 180,
-        "width": 520,
-        "color": 1
+        "content": "## 2 \u00b7 Fetch SERP positions\nAn Apify SERP actor fetches current positions asynchronously; the workflow waits, polls the run status, then fetches the dataset.",
+        "height": 530,
+        "width": 1140,
+        "color": 3
       },
       "id": "b0b94370-b62d-4dfe-a6ec-631842996eb6",
       "name": "Sticky Note2",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1580,
+        1180,
         40
       ]
     },
     {
       "parameters": {
-        "content": "## Alert and store\nSlack alert with old/new positions; baseline updated.",
-        "height": 180,
-        "width": 520,
-        "color": 4
+        "content": "## 3 \u00b7 Diff & audit\nPositions are diffed against the Postgres baseline; pages that dropped get a pay-per-call on-page audit (title, meta, headings, schema).",
+        "height": 530,
+        "width": 860,
+        "color": 6
       },
       "id": "02236af8-fe59-431f-9bb1-d731f3518692",
       "name": "Sticky Note3",
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        2140,
+        2360,
+        40
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 4 \u00b7 Alert & store\nSlack receives the alert with old and new positions plus audit findings, and the baseline is upserted for the next run.",
+        "height": 530,
+        "width": 300,
+        "color": 7
+      },
+      "id": "08f26d07-d21a-486a-a0b6-cb4a347bd424",
+      "name": "Sticky Note4",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        3260,
         40
       ]
     },
@@ -81,8 +97,8 @@
       "type": "n8n-nodes-base.scheduleTrigger",
       "typeVersion": 1.2,
       "position": [
-        240,
-        300
+        880,
+        210
       ]
     },
     {
@@ -115,8 +131,8 @@
       "type": "n8n-nodes-base.set",
       "typeVersion": 3.4,
       "position": [
-        240,
-        460
+        880,
+        410
       ]
     },
     {
@@ -135,8 +151,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        460,
-        300
+        1220,
+        210
       ]
     },
     {
@@ -149,8 +165,8 @@
       "type": "n8n-nodes-base.wait",
       "typeVersion": 1.1,
       "position": [
-        680,
-        300
+        1500,
+        210
       ]
     },
     {
@@ -164,8 +180,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        900,
-        300
+        1780,
+        210
       ]
     },
     {
@@ -179,8 +195,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1120,
-        300
+        2060,
+        210
       ]
     },
     {
@@ -194,8 +210,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        1340,
-        300
+        2400,
+        210
       ],
       "credentials": {
         "postgres": {
@@ -213,8 +229,8 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1560,
-        300
+        2680,
+        210
       ]
     },
     {
@@ -239,8 +255,8 @@
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.2,
       "position": [
-        1780,
-        200
+        2960,
+        210
       ]
     },
     {
@@ -255,8 +271,8 @@
       "type": "n8n-nodes-base.slack",
       "typeVersion": 2.2,
       "position": [
-        2000,
-        200
+        3300,
+        210
       ],
       "credentials": {
         "slackApi": {
@@ -278,8 +294,8 @@
       "type": "n8n-nodes-base.postgres",
       "typeVersion": 2.5,
       "position": [
-        2000,
-        420
+        3300,
+        410
       ],
       "credentials": {
         "postgres": {
@@ -313,8 +329,8 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.2,
       "position": [
-        1040,
-        460
+        1780,
+        410
       ]
     }
   ],
